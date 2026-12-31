@@ -4,8 +4,8 @@
          gpuscanout::Stats st = {};
          gpuscanout::Client client;
          const bool ok = client.open(device, transport, &st);
--        snprintf(line, sizeof line, "P%u e%x device=%s sel=%u", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
-+        snprintf(line, sizeof line, "P%u e%x device=%s sel=%u PIPA-PF1", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
+-        snprintf(line, sizeof line, "P%d e%x device=%s sel=%u", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
++        snprintf(line, sizeof line, "P%d e%x device=%s sel=%u PIPA-PF1", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
          note(line);
          if (!ok) return false;
          uint64_t reported = 0;
