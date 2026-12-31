@@ -15,6 +15,9 @@ jobs:
     env:
       NM: ${{ github.workspace }}/nm-work
     steps:
+      - name: Checkout build repository
+        uses: actions/checkout@v4
+
       - name: Select Xcode
         run: |
           set -euo pipefail
@@ -52,6 +55,7 @@ jobs:
       - name: Clone pinned sources and apply PF1 patch
         run: |
           set -euo pipefail
+          test -f "$GITHUB_WORKSPACE/v2-only.patch"
           PIPA="$GITHUB_WORKSPACE/device"
           git clone --depth 1 https://github.com/7HE-W0R1D/UniXNU-pipa-macos27.git "$PIPA"
           test "$(git -C "$PIPA" rev-parse HEAD)" = "de805df2780dd0924fc9b055582ff31e22623b6a"
