@@ -72,6 +72,8 @@ jobs:
           git -C "$NM/mesa" checkout FETCH_HEAD
           git -C "$NM/mesa" apply "$PIPA/patches/submodules/Mesa.patch"
           git -C "$NM/mesa" diff --name-only HEAD
+          sed -i '' 's/ --offline//g' "$PIPA/scripts/nativemetal/build-nmv2-bundle.sh"
+          grep -n 'cargo' "$PIPA/scripts/nativemetal/build-nmv2-bundle.sh" | head
 
       - name: Build Mesa arm64e static libraries
         run: |
