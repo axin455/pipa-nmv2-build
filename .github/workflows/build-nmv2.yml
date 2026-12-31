@@ -114,3 +114,21 @@ jobs:
             --title "NativeAdrenoMetalV2 build ${{ github.run_number }}" \
             --notes "Automated build of NativeAdrenoMetalV2.bundle for pipa macOS 27" || \
           gh release upload "$TAG" "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip" --clobber
+
+      - name: Publish failure logs
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -u
+          LOGS="$GITHUB_WORKSPACE/build-failure.log"
+          {
+            echo "=== build-mesa.log ==="
+            tail -n 500 "$NM/build-mesa.log" 2>/dev/null || true
+            echo "=== build-nmv2.log ==="
+            tail -n 500 "$NM/build-nmv2.log" 2>/dev/null || true
+          } > "$LOGS"
+          TAG="logs-${{ github.run_number }}"
+          gh release create "$TAG" "$LOGS" --title "Build logs ${{ github.run_number }}" --notes "failure logs" || \
+          gh release upload "$TAG" "$LOGS" --clobber
