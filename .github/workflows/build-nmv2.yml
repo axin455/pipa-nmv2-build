@@ -58,7 +58,7 @@ jobs:
           mkdir -p "$NM" "$NM/venv"
           python3 -m venv "$NM/venv"
           "$NM/venv/bin/pip" install --upgrade pip
-          "$NM/venv/bin/pip" install mako meson
+          "$NM/venv/bin/pip" install mako meson packaging
 
           git init "$NM/NativeMetal"
           git -C "$NM/NativeMetal" remote add origin https://github.com/UniXNU/NativeMetal.git
