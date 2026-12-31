@@ -49,12 +49,20 @@ jobs:
           bison --version | head -n 1
           "$(brew --prefix llvm)/bin/llvm-objcopy" --version | head -n 1
 
-      - name: Clone sources and apply patches
+      - name: Clone pinned sources and apply PF1 patch
         run: |
           set -euo pipefail
           PIPA="$GITHUB_WORKSPACE/device"
-          git clone --depth 1 https://github.com/7HE-W0R1D/UniXNU-pipa-macos27.git "$PIPA"
+          git init "$PIPA"
+          git -C "$PIPA" remote add origin https://github.com/7HE-W0R1D/UniXNU-pipa-macos27.git
+          git -C "$PIPA" fetch --depth 1 origin de805df2780dd0924fc9b055582ff31e22623b6a
+          git -C "$PIPA" checkout FETCH_HEAD
           git -C "$PIPA" rev-parse HEAD
+          git -C "$PIPA" apply --check "$GITHUB_WORKSPACE/v2-only.patch"
+          git -C "$PIPA" apply "$GITHUB_WORKSPACE/v2-only.patch"
+          grep -q 'PIPA-PF1' "$PIPA/scripts/nativemetal/pipa_scanout.mm"
+          grep -q 'kernel void scanout_convert' "$PIPA/scripts/nativemetal/unixnu-scanout/GpuScanoutPresenter.h"
+          git -C "$PIPA" diff --stat
           mkdir -p "$NM" "$NM/venv"
           python3 -m venv "$NM/venv"
           "$NM/venv/bin/pip" install --upgrade pip
@@ -88,9 +96,13 @@ jobs:
           PIPA="$GITHUB_WORKSPACE/device"
           cd "$PIPA"
           CARGO="$(command -v cargo)" OBJCOPY="$(brew --prefix llvm)/bin/llvm-objcopy" sh scripts/nativemetal/build-nmv2-bundle.sh 2>&1 | tee "$NM/build-nmv2.log"
-          test -f "$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
+          BIN="$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
+          test -f "$BIN"
+          strings "$BIN" | grep -q 'PIPA-PF1'
+          strings "$BIN" | grep -q 'kernel void scanout_convert'
+          echo 'PF1 markers verified in V2 binary'
           du -sh "$NM/out-nmv2/NativeAdrenoMetalV2.bundle"
-          shasum -a 256 "$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
+          shasum -a 256 "$BIN"
           ditto -c -k --keepParent "$NM/out-nmv2/NativeAdrenoMetalV2.bundle" "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip"
           ls -lh "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip"
 
@@ -113,8 +125,8 @@ jobs:
           set -euo pipefail
           TAG="nmv2-${{ github.run_number }}"
           gh release create "$TAG" "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip" \
-            --title "NativeAdrenoMetalV2 build ${{ github.run_number }}" \
-            --notes "Automated build of NativeAdrenoMetalV2.bundle for pipa macOS 27" || \
+            --title "NativeAdrenoMetalV2 PF1 build ${{ github.run_number }}" \
+            --notes "PF1 scanout half-float conversion fix; pinned de805df; v2-only.patch applied" || \
           gh release upload "$TAG" "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip" --clobber
 
       - name: Publish failure logs

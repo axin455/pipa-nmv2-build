@@ -1,0 +1,49 @@
+--- a/scripts/nativemetal/pipa_scanout.mm
++++ b/scripts/nativemetal/pipa_scanout.mm
+@@ -88,7 +88,7 @@
+         gpuscanout::Stats st = {};
+         gpuscanout::Client client;
+         const bool ok = client.open(device, transport, &st);
+-        snprintf(line, sizeof line, "P%u e%x device=%s sel=%u", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
++        snprintf(line, sizeof line, "P%u e%x device=%s sel=%u PIPA-PF1", st.step, (unsigned)st.error, device.name.UTF8String, link.selector);
+         note(line);
+         if (!ok) return false;
+         uint64_t reported = 0;
+--- a/scripts/nativemetal/unixnu-scanout/GpuScanoutClient.h
++++ b/scripts/nativemetal/unixnu-scanout/GpuScanoutClient.h
+@@ -102,7 +102,10 @@
+         if (r == gpupresent::kOk && swap.format == NGP_BGRX8888 && stats_->verified < 4) verify(swap);
+         note(0x6731);   // the GPU copy returned
+         const uint64_t copiedUs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000;
+-        NGPComplete done = {swap.sequence, r == gpupresent::kOk ? 0u : 0xe00002bcu /* kIOReturnError */, 0};
++        // Diagnostic only. Zero is reserved for clients without result telemetry.
++        static_assert(gpupresent::kOk == 0 && gpupresent::kBadFrame == 1 &&
++                      gpupresent::kBadScanout == 2 && gpupresent::kNoResource == 3 && gpupresent::kGpuFailed == 4);
++        NGPComplete done = {swap.sequence, r == gpupresent::kOk ? 0u : 0xe00002bcu /* kIOReturnError */, 0x50460000u | (uint32_t)r};
+         const int completed = transport_.call(transport_.context, NGP_METHOD_COMPLETE_SWAP, &done, sizeof done, nullptr, 0);
+         if (NBTraceSwap) NBTraceSwap(offeredUs, copiedUs, clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000, (uint32_t)swap.sequence, (uint32_t)r);
+         if (completed) {++stats_->failures; stats_->error = completed; return false;}
+--- a/scripts/nativemetal/unixnu-scanout/GpuScanoutPresenter.h
++++ b/scripts/nativemetal/unixnu-scanout/GpuScanoutPresenter.h
+@@ -216,7 +216,20 @@
+             size_t length = 0;
+             const void *air = nmb_scanout_convert_air(&length);
+             library = air && length ? native_bridge_metal_library_with_air(air, length) : nil;
+-        } else if ([name hasPrefix:@"scanout_opaque"]) {
++        }
++        // The V2 device may have no bare-AIR loader. Use the existing code table
++        // and pitches in 32-bit words, just like scanout_convert.ll.
++        if (!library && [name isEqualToString:@"scanout_convert"]) {
++            NSString *src = @"#include <metal_stdlib>\nusing namespace metal;\n"
++                "kernel void scanout_convert(device const uint *src [[buffer(0)]], device uint *dst [[buffer(1)]],"
++                " device const uint *codes [[buffer(2)]], constant uint4 &p [[buffer(3)]], uint2 gid [[thread_position_in_grid]]) {"
++                " if (gid.x >= p.x || gid.y >= p.y) return;"
++                " uint i = gid.y * p.z + 2u * gid.x;"
++                " uint rg = src[i], ba = src[i + 1u];"
++                " dst[gid.y * p.w + gid.x] = 0xff000000u | (codes[rg & 65535u] << 16) | (codes[rg >> 16] << 8) | codes[ba & 65535u]; }\n";
++            NSError *e = nil;
++            library = [device_ newLibraryWithSource:src options:nil error:&e];
++        } else if (!library && [name hasPrefix:@"scanout_opaque"]) {
+             // pipa / NativeAdrenoMetalV2 (no bare-AIR loader): the same kernel from Metal source (scanout_convert.ll's comment).
+             NSString *src = @"#include <metal_stdlib>\nusing namespace metal;\n"
+                 "kernel void scanout_opaque(device const uint *src [[buffer(0)]], device uint *dst [[buffer(1)]],"
