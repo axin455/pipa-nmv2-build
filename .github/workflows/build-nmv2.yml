@@ -100,9 +100,14 @@ jobs:
           CARGO="$(command -v cargo)" OBJCOPY="$(brew --prefix llvm)/bin/llvm-objcopy" sh scripts/nativemetal/build-nmv2-bundle.sh 2>&1 | tee "$NM/build-nmv2.log"
           BIN="$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
           test -f "$BIN"
-          strings "$BIN" | grep -q 'PIPA-PF1'
-          strings "$BIN" | grep -q 'kernel void scanout_convert'
-          echo 'PF1 markers verified in V2 binary'
+          python3 - "$BIN" <<'PY'
+import sys
+buf = open(sys.argv[1], 'rb').read()
+for marker in (b'PIPA-PF1', b'kernel void scanout_convert'):
+    if marker not in buf:
+        raise SystemExit('missing marker in V2 binary: ' + marker.decode())
+print('PF1 markers verified in V2 binary')
+PY
           du -sh "$NM/out-nmv2/NativeAdrenoMetalV2.bundle"
           shasum -a 256 "$BIN"
           ditto -c -k --keepParent "$NM/out-nmv2/NativeAdrenoMetalV2.bundle" "$GITHUB_WORKSPACE/NativeAdrenoMetalV2.bundle.zip"
