@@ -85,7 +85,7 @@ jobs:
           set -euo pipefail
           PIPA="$GITHUB_WORKSPACE/device"
           cd "$PIPA"
-          OBJCOPY="$(brew --prefix llvm)/bin/llvm-objcopy" sh scripts/nativemetal/build-nmv2-bundle.sh 2>&1 | tee "$NM/build-nmv2.log"
+          CARGO="$(command -v cargo)" OBJCOPY="$(brew --prefix llvm)/bin/llvm-objcopy" sh scripts/nativemetal/build-nmv2-bundle.sh 2>&1 | tee "$NM/build-nmv2.log"
           test -f "$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
           du -sh "$NM/out-nmv2/NativeAdrenoMetalV2.bundle"
           shasum -a 256 "$NM/out-nmv2/NativeAdrenoMetalV2.bundle/Contents/MacOS/NativeAdrenoMetalV2"
